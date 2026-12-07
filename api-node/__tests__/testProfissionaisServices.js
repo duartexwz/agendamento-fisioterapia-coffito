@@ -103,4 +103,27 @@ describe('Testes de CRUD da API', () => {
         expect(getDeleteResponse.statusCode).toBe(404);
 
     })
+    it('D - Deve remover em cascata as sessões e participantes do profissional', async () => {
+        mockDatabase = {
+            profissionais: [{ id: 1, nome: 'Profissional Cascata', profissao: 'Fisioterapeuta' }],
+            sessoes: [
+                { id: 1, nome: 'Sessão do profissional', data: { dia: '2026-01-10', horario: '08:00' }, profissional_id: 1, vagas: 2, vagas_totais: 2 },
+                { id: 2, nome: 'Sessão de outro profissional', data: { dia: '2026-01-11', horario: '09:00' }, profissional_id: 2, vagas: 2, vagas_totais: 2 }
+            ],
+            participantes_sessoes: [
+                { id: 1, nome: 'Participante 1', setor: 'TI', sessao_id: 1 },
+                { id: 2, nome: 'Participante 2', setor: 'RH', sessao_id: 2 }
+            ]
+        };
+
+        const deleteResponse = await request(app)
+            .delete('/api/v1/profissionais/deletar/1');
+
+        expect(deleteResponse.statusCode).toBe(200);
+        expect(mockDatabase.profissionais.length).toBe(0);
+        expect(mockDatabase.sessoes.length).toBe(1);
+        expect(mockDatabase.sessoes[0].id).toBe(2);
+        expect(mockDatabase.participantes_sessoes.length).toBe(1);
+        expect(mockDatabase.participantes_sessoes[0].sessao_id).toBe(2);
+    })
 })

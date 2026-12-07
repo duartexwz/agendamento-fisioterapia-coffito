@@ -187,6 +187,14 @@
                     <input type="text" name="profissao" id="profissaoProfissional" placeholder="Fisioterapeuta"
                         maxlength="80" required>
 
+                    <label>Horário de atendimento (disponibilidade)</label>
+                    <div class="horario-atendimento">
+                        <input type="time" name="horario_inicio" id="horarioInicioProfissional" aria-label="Horário inicial de atendimento">
+                        <span class="horario-atendimento-sep">às</span>
+                        <input type="time" name="horario_fim" id="horarioFimProfissional" aria-label="Horário final de atendimento">
+                    </div>
+                    <p class="hint-horario">Fora desse horário o profissional não ficará disponível para eventos.</p>
+
                     <button class="enviar-profissional" type="submit">Finalizar Cadastro</button>
                 </form>
             </dialog>

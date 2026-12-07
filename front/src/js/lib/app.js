@@ -184,12 +184,22 @@ export async function buscarProfissionais() {
  * POST /profissionais — cadastra um profissional.
  * @returns {Promise<object|null>} Profissional criado.
  */
-export async function cadastrarProfissional({ nome, profissao }) {
-  const { data } = await api.post("/profissionais", { nome, profissao });
+export async function cadastrarProfissional({ nome, profissao, horario_inicio, horario_fim }) {
+  const { data } = await api.post("/profissionais", { nome, profissao, horario_inicio, horario_fim });
   return data?.dados ?? null;
 }
 
-/** DELETE /profissionais/deletar/:id — remove um profissional. */
+/** PUT /profissionais/atualizar/:id - atualiza os dados de um profissional. */
+export async function atualizarProfissional(id, { nome, profissao, horario_inicio, horario_fim }) {
+  const { data } = await api.put(`/profissionais/atualizar/${id}`, {
+    nome,
+    profissao,
+    horario_inicio,
+    horario_fim,
+  });
+  return data?.dados ?? null;
+}
+
 export async function removerProfissional(id) {
   await api.delete(`/profissionais/deletar/${id}`);
 }
@@ -225,6 +235,23 @@ export async function cadastrarSessao({
   vagas,
 }) {
   const { data } = await api.post("/sessoes", {
+    nome,
+    data: { dia, horario },
+    modalidade,
+    profissional_id,
+    vagas,
+  });
+
+  return data?.dados ?? null;
+}
+
+/**
+ * PUT /sessoes/atualizar/:id — atualiza uma sessão/evento.
+ * Mesmo formato de corpo do cadastro: { ..., data: { dia, horario } }.
+ * @returns {Promise<object|null>} Sessão atualizada.
+ */
+export async function atualizarSessao(id, { nome, dia, horario, modalidade, profissional_id, vagas }) {
+  const { data } = await api.put(`/sessoes/atualizar/${id}`, {
     nome,
     data: { dia, horario },
     modalidade,

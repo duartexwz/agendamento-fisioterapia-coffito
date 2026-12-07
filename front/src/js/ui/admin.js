@@ -61,6 +61,8 @@ const elementos = {
   inputModalidade: document.getElementById("modalidadeSessao"),
   inputNomeProfissional: document.getElementById("nomeProfissional"),
   inputProfissao: document.getElementById("profissaoProfissional"),
+  inputHorarioInicioProfissional: document.getElementById("horarioInicioProfissional"),
+  inputHorarioFimProfissional: document.getElementById("horarioFimProfissional"),
   adicionarAdministrador: document.getElementById('novoAdministrador'),
   dialogNovoAdmin: document.getElementById('novoAdmin'),
   formAdmin: document.getElementById('cadastroAdmin'),
@@ -316,6 +318,19 @@ async function carregarProfissionais() {
   }
 }
 
+function validarHorarioAtendimento(inicio, fim) {
+  if (!inicio && !fim) return { ok: true, inicio: "", fim: "" };
+  if (!inicio || !fim) {
+    notificar("Preencha o horário inicial e final de atendimento.", "aviso");
+    return { ok: false };
+  }
+  if (inicio >= fim) {
+    notificar("O horário inicial deve ser menor que o horário final.", "aviso");
+    return { ok: false };
+  }
+  return { ok: true, inicio, fim };
+}
+
 /**
  * Submit da modal de profissional: valida nome/profissão e chama
  * POST /profissionais, atualizando a tabela em seguida.
@@ -325,17 +340,27 @@ async function enviarProfissional(event) {
 
   const nome = elementos.inputNomeProfissional?.value.trim();
   const profissao = elementos.inputProfissao?.value.trim();
+  const horario = validarHorarioAtendimento(
+    elementos.inputHorarioInicioProfissional?.value,
+    elementos.inputHorarioFimProfissional?.value,
+  );
 
   if (!nome || !profissao) {
     notificar("Preencha o nome e a profissão do profissional.", "aviso");
     return;
   }
+  if (!horario.ok) return;
 
   const botao = elementos.formProfissional?.querySelector('button[type="submit"]');
   if (botao) botao.disabled = true;
 
   try {
-    await cadastrarProfissional({ nome, profissao });
+    await cadastrarProfissional({
+      nome,
+      profissao,
+      horario_inicio: horario.inicio,
+      horario_fim: horario.fim,
+    });
 
     elementos.formProfissional?.reset();
     elementos.modalProfissional?.close();

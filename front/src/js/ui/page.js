@@ -165,8 +165,8 @@ function renderizarSessoes() {
             <h5>${escapeHTML(sessao.nome)}</h5>
             <p>${escapeHTML(sessao.profissional)} · ${escapeHTML(sessao.modalidade)}</p>
           </div>
-          <div class="barra-vagas" title="${vagas} de ${total} vagas disponíveis">
-            <div class="preenchimento" style="width: ${preenchimento}%"></div>
+          <div class="barra-vagas" title="Restam ${vagas} de ${total} vagas" aria-label="Restam ${vagas} de ${total} vagas">
+            <div class="preenchimento" style="width: ${preenchimento}%" role="progressbar" aria-label="Vagas restantes" aria-valuenow="${vagas}" aria-valuemin="0" aria-valuemax="${total}" aria-valuetext="Restam ${vagas} de ${total} vagas"></div>
           </div>
         </div>
       `;
@@ -208,6 +208,10 @@ function renderizarResumo() {
   const vagas = Number(sessao.vagas) || 0;
   const lotada = vagas === 0;
 
+  const textoRestantes = lotada
+    ? "Não há vagas restantes."
+    : `Restam ${vagas} ${vagas === 1 ? "vaga" : "vagas"} disponível${vagas === 1 ? "" : "is"}.`;
+
   elementos.resumo.innerHTML = `
     <h4>RESUMO DO AGENDAMENTO</h4>
     <p><strong>Sessão:</strong> ${escapeHTML(sessao.nome)}</p>
@@ -216,6 +220,7 @@ function renderizarResumo() {
     <p><strong>Horário:</strong> ${escapeHTML(sessao.horario)}</p>
     <p><strong>Profissional:</strong> ${escapeHTML(sessao.profissional)}</p>
     <p><strong>Vagas:</strong> ${escapeHTML(textoDeVagas(vagas))}</p>
+    <p class="resumo-vagas-restantes">${escapeHTML(textoRestantes)}</p>
     ${lotada ? '<p class="resumo-lotado">Esta sessão não possui mais vagas.</p>' : ""}
   `;
 

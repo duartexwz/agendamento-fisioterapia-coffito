@@ -100,7 +100,7 @@ Credenciais padrão do painel:
 - Ao remover um participante, a vaga volta a ficar disponível.
 - Uma sessão sem vagas aparece como **Lotado** e não pode ser selecionada.
 - Ao excluir um evento, os participantes vinculados também são removidos.
-- Um profissional com sessões cadastradas não pode ser excluído.
+- Ao excluir um profissional, as sessões/eventos vinculados a ele (e seus participantes) também são removidos.
 
 ## Endpoints
 

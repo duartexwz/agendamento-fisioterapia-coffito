@@ -151,6 +151,13 @@
             <input type="text" name="nomeProfissional" id="nomeProfissional" placeholder="Ex: Dr. Julio Isidro" maxlength="120" required>
             <label for="profissaoProfissional">Profissão do profissional</label>
             <input type="text" name="profissao" id="profissaoProfissional" placeholder="Fisioterapeuta" maxlength="80" required>
+            <label>Horário de atendimento (disponibilidade)</label>
+            <div class="horario-atendimento">
+                <input type="time" name="horario_inicio" id="horarioInicioProfissional" aria-label="Horário inicial de atendimento">
+                <span class="horario-atendimento-sep">às</span>
+                <input type="time" name="horario_fim" id="horarioFimProfissional" aria-label="Horário final de atendimento">
+            </div>
+            <p class="hint-horario">Fora desse horário o profissional não ficará disponível para eventos.</p>
             <button class="enviar-profissional" type="submit">Finalizar Cadastro</button>
         </form>
     </dialog>
@@ -205,6 +212,60 @@
     </dialog>
 
     <dialog id="dialogEventos" class="detalhes-dialog"></dialog>
+
+    <dialog id="dialogEditarProfissional" class="editar-profissional-dialog">
+        <button type="button" class="fechar-dialog" data-fechar-dialog aria-label="Fechar">×</button>
+        <h3>Editar profissional</h3>
+        <form class="novo-profissional-form" id="formEditarProfissional">
+            <label for="editarNomeProfissional">Nome do profissional:</label>
+            <input type="text" name="nome" id="editarNomeProfissional" placeholder="Ex: Dr. Julio Isidro"
+                maxlength="120" required>
+
+            <label for="editarProfissaoProfissional">Profissão do profissional:</label>
+            <input type="text" name="profissao" id="editarProfissaoProfissional" placeholder="Fisioterapeuta"
+                maxlength="80" required>
+
+            <label>Horário de atendimento (disponibilidade)</label>
+            <div class="horario-atendimento">
+                <input type="time" name="horario_inicio" id="editarHorarioInicioProfissional" aria-label="Horário inicial de atendimento">
+                <span class="horario-atendimento-sep">às</span>
+                <input type="time" name="horario_fim" id="editarHorarioFimProfissional" aria-label="Horário final de atendimento">
+            </div>
+            <p class="hint-horario">Fora desse horário o profissional não ficará disponível para eventos.</p>
+
+            <div class="editar-profissional-acoes">
+                <button type="submit" class="btn-principal">Salvar alterações</button>
+                <button type="button" class="btn-remover btn-compacto" id="btnRemoverProfissionalEdicao">
+                    Remover profissional
+                </button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="dialogEventoProfissional" class="evento-dialog">
+        <button type="button" class="fechar-dialog" data-fechar-dialog aria-label="Fechar">×</button>
+        <h3 id="tituloEventoProfissional">Adicionar horário</h3>
+        <form class="cadastro-evento" id="formEventoProfissional">
+            <label for="nomeEventoProfissional">Nome do evento ou sessão:</label>
+            <input type="text" name="nomeEvento" id="nomeEventoProfissional" placeholder="Ex: Sessão de Acupuntura"
+                maxlength="120" required>
+
+            <label for="diaEventoProfissional">Dia da sessão/evento</label>
+            <input type="date" name="dateEvent" id="diaEventoProfissional" required>
+
+            <label for="horarioEventoProfissional">Horário da sessão/evento</label>
+            <input type="time" name="horario" id="horarioEventoProfissional" required>
+
+            <label for="vagasEventoProfissional">Vagas disponíveis</label>
+            <input type="number" name="vagas" id="vagasEventoProfissional" min="0" step="1" required>
+
+            <label for="modalidadeEventoProfissional">Modalidade:</label>
+            <input type="text" name="modalidade" id="modalidadeEventoProfissional" placeholder="Ex: Acupuntura"
+                maxlength="80" required>
+
+            <button class="enviar-evento" type="submit">Salvar horário</button>
+        </form>
+    </dialog>
 
     <script type="module" src="./src/js/ui/cadastros.js"></script>
 </body>

@@ -12,7 +12,11 @@
 import {
   buscarProfissionais,
   cadastrarProfissional,
+  atualizarProfissional,
   cadastrarSessao,
+  atualizarSessao,
+  buscarSessoes,
+  removerSessao,
   removerProfissional,
   mensagemErro,
   buscarUsuarioAtual,
@@ -26,6 +30,7 @@ import {
 } from "../lib/app.js";
 import { escapeHTML, notificar } from "../lib/utils.js";
 import { confirmar } from "../lib/modal.js";
+import { formatarDataLonga, formatarHorario } from "../lib/datas.js";
 
 const elementos = {
   botaoNovoEvento: document.getElementById("novoEvento"),
@@ -33,6 +38,8 @@ const elementos = {
   tabelaProfissionais: document.getElementById("corpoTable"),
   inputNomeProfissional: document.getElementById("nomeProfissional"),
   inputProfissao: document.getElementById("profissaoProfissional"),
+  inputHorarioInicioProfissional: document.getElementById("horarioInicioProfissional"),
+  inputHorarioFimProfissional: document.getElementById("horarioFimProfissional"),
   formProfissional: document.getElementById("formProfissionais"),
   modalProfissional: document.querySelector(".adicionar-profissional"),
   tabelaAdministradores: document.getElementById("corpoAdministradores"),
@@ -50,10 +57,31 @@ const elementos = {
   inputVagas: document.getElementById("vagasSessao"),
   inputModalidade: document.getElementById("modalidadeSessao"),
   selectProfissional: document.getElementById("selectProfissional"),
+
+  dialogEditarProfissional: document.getElementById("dialogEditarProfissional"),
+  formEditarProfissional: document.getElementById("formEditarProfissional"),
+  editarNomeProfissional: document.getElementById("editarNomeProfissional"),
+  editarProfissaoProfissional: document.getElementById("editarProfissaoProfissional"),
+  editarHorarioInicioProfissional: document.getElementById("editarHorarioInicioProfissional"),
+  editarHorarioFimProfissional: document.getElementById("editarHorarioFimProfissional"),
+  tabelaEventosProfissional: document.getElementById("tabelaEventosProfissional"),
+  btnAdicionarEventoProfissional: document.getElementById("btnAdicionarEventoProfissional"),
+  btnRemoverProfissionalEdicao: document.getElementById("btnRemoverProfissionalEdicao"),
+
+  dialogEventoProfissional: document.getElementById("dialogEventoProfissional"),
+  formEventoProfissional: document.getElementById("formEventoProfissional"),
+  tituloEventoProfissional: document.getElementById("tituloEventoProfissional"),
+  nomeEventoProfissional: document.getElementById("nomeEventoProfissional"),
+  diaEventoProfissional: document.getElementById("diaEventoProfissional"),
+  horarioEventoProfissional: document.getElementById("horarioEventoProfissional"),
+  vagasEventoProfissional: document.getElementById("vagasEventoProfissional"),
+  modalidadeEventoProfissional: document.getElementById("modalidadeEventoProfissional"),
 };
 
 let profissionaisPorId = {};
 let adminEditandoId = null;
+let profissionalEditando = null;
+let eventoEditandoId = null;
 
 /**
  * Renderiza a tabela de profissionais e popula o <select> do
@@ -71,9 +99,14 @@ function renderizarProfissionais(profissionais) {
                   <td>${escapeHTML(profissional.nome)}</td>
                   <td>${escapeHTML(profissional.profissao)}</td>
                   <td>
-                    <button type="button" class="btn-remover" data-remover-profissional="${escapeHTML(profissional.id)}">
-                      Remover
-                    </button>
+                    <div class="acoes">
+                      <button type="button" class="btn-secundario btn-compacto" data-editar-profissional="${escapeHTML(profissional.id)}">
+                        Editar
+                      </button>
+                      <button type="button" class="btn-remover" data-remover-profissional="${escapeHTML(profissional.id)}">
+                        Remover
+                      </button>
+                    </div>
                   </td>
                 </tr>
               `,
@@ -115,19 +148,42 @@ async function carregarProfissionais() {
   }
 }
 
+function validarHorarioAtendimento(inicio, fim) {
+  if (!inicio && !fim) return { ok: true, inicio: "", fim: "" };
+  if (!inicio || !fim) {
+    notificar("Preencha o horário inicial e final de atendimento.", "aviso");
+    return { ok: false };
+  }
+  if (inicio >= fim) {
+    notificar("O horário inicial deve ser menor que o horário final.", "aviso");
+    return { ok: false };
+  }
+  return { ok: true, inicio, fim };
+}
+
 /** Submit da modal de profissional (POST /profissionais). */
 async function enviarProfissional(event) {
   event.preventDefault();
   const nome = elementos.inputNomeProfissional?.value.trim();
   const profissao = elementos.inputProfissao?.value.trim();
+  const horario = validarHorarioAtendimento(
+    elementos.inputHorarioInicioProfissional?.value,
+    elementos.inputHorarioFimProfissional?.value,
+  );
   if (!nome || !profissao) {
     notificar("Preencha o nome e a profissão do profissional.", "aviso");
     return;
   }
+  if (!horario.ok) return;
   const botao = elementos.formProfissional?.querySelector('button[type="submit"]');
   if (botao) botao.disabled = true;
   try {
-    await cadastrarProfissional({ nome, profissao });
+    await cadastrarProfissional({
+      nome,
+      profissao,
+      horario_inicio: horario.inicio,
+      horario_fim: horario.fim,
+    });
     elementos.formProfissional?.reset();
     elementos.modalProfissional?.close();
     notificar("Profissional cadastrado com sucesso!", "sucesso");
@@ -142,10 +198,284 @@ async function enviarProfissional(event) {
 
 /** DELETE /profissionais/deletar/:id após confirmação em modal. */
 async function removerProfissionalSelecionado(id) {
-  if (!(await confirmar("Deseja realmente remover este profissional?", "Remover profissional"))) return;
+  if (
+    !(await confirmar(
+      "Deseja realmente remover este profissional? Todos os eventos vinculados a ele também serão removidos.",
+      "Remover profissional",
+      "Remover",
+    ))
+  )
+    return;
   try {
     await removerProfissional(id);
     notificar("Profissional removido com sucesso!", "sucesso");
+    await carregarProfissionais();
+  } catch (error) {
+    console.error("Erro ao remover profissional:", error);
+    notificar(mensagemErro(error, "Erro ao remover o profissional."), "erro");
+  }
+}
+
+/* ----------------------- Edição do profissional ------------------------ */
+
+/** Linha da tabela de eventos/horários do profissional em edição. */
+function linhaEventoProfissional(sessao) {
+  const vagas = Number(sessao.vagas) || 0;
+  const vagasTotais = Number(sessao.vagas_totais);
+  const textoVagas = Number.isFinite(vagasTotais) ? `${vagas} / ${vagasTotais}` : `${vagas}`;
+
+  return `
+    <tr class="body-table">
+      <td>${escapeHTML(formatarDataLonga(sessao.data?.dia))}</td>
+      <td>${escapeHTML(formatarHorario(sessao.data?.horario))}</td>
+      <td>${escapeHTML(sessao.nome)}</td>
+      <td>${escapeHTML(sessao.modalidade)}</td>
+      <td>${escapeHTML(textoVagas)}</td>
+      <td>
+        <div class="acoes">
+          <button type="button" class="btn-secundario btn-compacto" data-editar-evento-profissional="${escapeHTML(sessao.id)}">
+            Editar
+          </button>
+          <button type="button" class="btn-remover" data-remover-evento-profissional="${escapeHTML(sessao.id)}">
+            Remover
+          </button>
+        </div>
+      </td>
+    </tr>
+  `;
+}
+
+/** Desenha os eventos/horários do profissional em edição. */
+function renderizarEventosProfissional(sessoes) {
+  if (!elementos.tabelaEventosProfissional) return;
+
+  const ordenadas = [...sessoes].sort(
+    (a, b) =>
+      String(a.data?.dia ?? "").localeCompare(String(b.data?.dia ?? "")) ||
+      String(a.data?.horario ?? "").localeCompare(String(b.data?.horario ?? "")),
+  );
+
+  elementos.tabelaEventosProfissional.innerHTML =
+    ordenadas.length > 0
+      ? ordenadas.map(linhaEventoProfissional).join("")
+      : `<tr><td colspan="6" class="tabela-vazia">Nenhum evento cadastrado para este profissional.</td></tr>`;
+}
+
+/** GET /sessoes/buscar?profissional_id=:id → tabela de eventos. */
+async function carregarEventosProfissional() {
+  if (!profissionalEditando) return;
+  try {
+    const sessoes = await buscarSessoes({ profissional_id: profissionalEditando.id });
+    renderizarEventosProfissional(sessoes);
+    return sessoes;
+  } catch (error) {
+    console.error("Erro ao carregar eventos do profissional:", error);
+    notificar(mensagemErro(error, "Erro ao carregar os eventos do profissional."), "erro");
+    return [];
+  }
+}
+
+/**
+ * Abre a modal de edição do profissional: preenche os dados, lista os
+ * eventos/horários vinculados e prepara o gerenciamento das sessões.
+ */
+async function abrirEdicaoProfissional(id) {
+  try {
+    const profissionais = await buscarProfissionais();
+    const profissional = profissionais.find((item) => String(item.id) === String(id));
+
+    if (!profissional) {
+      notificar("Profissional não encontrado. Atualize a lista.", "erro");
+      await carregarProfissionais();
+      return;
+    }
+
+    profissionalEditando = profissional;
+    eventoEditandoId = null;
+
+    if (elementos.editarNomeProfissional) elementos.editarNomeProfissional.value = profissional.nome ?? "";
+    if (elementos.editarProfissaoProfissional)
+      elementos.editarProfissaoProfissional.value = profissional.profissao ?? "";
+    if (elementos.editarHorarioInicioProfissional)
+      elementos.editarHorarioInicioProfissional.value = profissional.horario_inicio ?? "";
+    if (elementos.editarHorarioFimProfissional)
+      elementos.editarHorarioFimProfissional.value = profissional.horario_fim ?? "";
+
+    await carregarEventosProfissional();
+    elementos.dialogEditarProfissional?.showModal();
+  } catch (error) {
+    console.error("Erro ao abrir a edição do profissional:", error);
+    notificar(mensagemErro(error, "Erro ao carregar o profissional."), "erro");
+  }
+}
+
+/** PUT /profissionais/atualizar/:id — salva nome, profissão e horário de atendimento. */
+async function salvarDadosProfissional(event) {
+  event.preventDefault();
+  if (!profissionalEditando) return;
+
+  const nome = elementos.editarNomeProfissional?.value.trim();
+  const profissao = elementos.editarProfissaoProfissional?.value.trim();
+  const horario = validarHorarioAtendimento(
+    elementos.editarHorarioInicioProfissional?.value,
+    elementos.editarHorarioFimProfissional?.value,
+  );
+
+  if (!nome || !profissao) {
+    notificar("Preencha o nome e a profissão do profissional.", "aviso");
+    return;
+  }
+  if (!horario.ok) return;
+
+  const botao = elementos.formEditarProfissional?.querySelector('button[type="submit"]');
+  if (botao) botao.disabled = true;
+
+  try {
+    const atualizado = await atualizarProfissional(profissionalEditando.id, {
+      nome,
+      profissao,
+      horario_inicio: horario.inicio,
+      horario_fim: horario.fim,
+    });
+    profissionalEditando = {
+      ...profissionalEditando,
+      ...(atualizado ?? { nome, profissao, horario_inicio: horario.inicio, horario_fim: horario.fim }),
+    };
+    notificar("Dados do profissional atualizados com sucesso!", "sucesso");
+    await carregarProfissionais();
+  } catch (error) {
+    console.error("Erro ao atualizar profissional:", error);
+    notificar(mensagemErro(error, "Erro ao atualizar o profissional."), "erro");
+  } finally {
+    if (botao) botao.disabled = false;
+  }
+}
+
+/**
+ * Abre a modal de evento/horário do profissional. Sem sessão cria um novo;
+ * com sessão pré-preenche os campos para edição.
+ */
+function abrirEventoProfissional(sessao = null) {
+  if (!profissionalEditando || !elementos.dialogEventoProfissional) return;
+
+  eventoEditandoId = sessao?.id ?? null;
+
+  if (elementos.tituloEventoProfissional) {
+    elementos.tituloEventoProfissional.textContent = sessao
+      ? "Editar horário"
+      : "Adicionar horário";
+  }
+
+  if (elementos.nomeEventoProfissional) elementos.nomeEventoProfissional.value = sessao?.nome ?? "";
+  if (elementos.diaEventoProfissional)
+    elementos.diaEventoProfissional.value = sessao?.data?.dia ?? "";
+  if (elementos.horarioEventoProfissional)
+    elementos.horarioEventoProfissional.value = sessao?.data?.horario ?? "";
+  if (elementos.vagasEventoProfissional)
+    elementos.vagasEventoProfissional.value = sessao?.vagas ?? "";
+  if (elementos.modalidadeEventoProfissional)
+    elementos.modalidadeEventoProfissional.value = sessao?.modalidade ?? "";
+
+  elementos.dialogEventoProfissional.showModal();
+}
+
+/**
+ * POST /sessoes ou PUT /sessoes/atualizar/:id — cria/edita um evento
+ * sempre vinculado ao profissional em edição.
+ */
+async function enviarEventoProfissional(event) {
+  event.preventDefault();
+  if (!profissionalEditando) return;
+
+  const nome = elementos.nomeEventoProfissional?.value.trim();
+  const dia = elementos.diaEventoProfissional?.value;
+  const horario = elementos.horarioEventoProfissional?.value;
+  const modalidade = elementos.modalidadeEventoProfissional?.value.trim();
+  const vagas = Number(elementos.vagasEventoProfissional?.value);
+  const temVagas = Boolean(elementos.vagasEventoProfissional?.value);
+
+  if (!nome || !dia || !horario || !modalidade || !temVagas) {
+    notificar("Preencha todos os campos do evento.", "aviso");
+    return;
+  }
+
+  if (!Number.isInteger(vagas) || vagas < 0) {
+    notificar("As vagas devem ser um número inteiro maior ou igual a zero.", "aviso");
+    return;
+  }
+
+  const dados = {
+    nome,
+    dia,
+    horario,
+    modalidade,
+    profissional_id: profissionalEditando.id,
+    vagas,
+  };
+
+  const botao = elementos.formEventoProfissional?.querySelector('button[type="submit"]');
+  if (botao) botao.disabled = true;
+
+  try {
+    if (eventoEditandoId) {
+      await atualizarSessao(eventoEditandoId, dados);
+      notificar("Horário atualizado com sucesso!", "sucesso");
+    } else {
+      await cadastrarSessao(dados);
+      notificar("Horário adicionado com sucesso!", "sucesso");
+    }
+
+    eventoEditandoId = null;
+    elementos.formEventoProfissional?.reset();
+    elementos.dialogEventoProfissional?.close();
+    await carregarEventosProfissional();
+  } catch (error) {
+    console.error("Erro ao salvar evento do profissional:", error);
+    notificar(mensagemErro(error, "Erro ao salvar o evento."), "erro");
+  } finally {
+    if (botao) botao.disabled = false;
+  }
+}
+
+/** Remove um evento/horário do profissional (remove participantes em cascata). */
+async function removerEventoProfissional(id) {
+  if (
+    !(await confirmar(
+      "Deseja remover este evento? Os participantes inscritos também serão removidos.",
+      "Remover evento",
+      "Remover",
+    ))
+  )
+    return;
+
+  try {
+    await removerSessao(id);
+    notificar("Evento removido com sucesso!", "sucesso");
+    await carregarEventosProfissional();
+  } catch (error) {
+    console.error("Erro ao remover evento:", error);
+    notificar(mensagemErro(error, "Erro ao remover o evento."), "erro");
+  }
+}
+
+/** Remove o profissional em edição (com todos os eventos vinculados). */
+async function removerProfissionalEmEdicao() {
+  if (!profissionalEditando) return;
+
+  if (
+    !(await confirmar(
+      "Deseja realmente remover este profissional? Todos os eventos vinculados a ele também serão removidos.",
+      "Remover profissional",
+      "Remover",
+    ))
+  )
+    return;
+
+  try {
+    await removerProfissional(profissionalEditando.id);
+    notificar("Profissional removido com sucesso!", "sucesso");
+    profissionalEditando = null;
+    elementos.dialogEditarProfissional?.close();
     await carregarProfissionais();
   } catch (error) {
     console.error("Erro ao remover profissional:", error);
@@ -398,10 +728,53 @@ document.getElementById("novoAdministrador")?.addEventListener("click", (event) 
   abrirModalAdmin();
 });
 
-// Delegação dos botões das tabelas (remover profissional).
+// Delegação dos botões da tabela de profissionais (editar/remover).
 elementos.tabelaProfissionais?.addEventListener("click", (event) => {
-  const botao = event.target.closest("[data-remover-profissional]");
-  if (botao) removerProfissionalSelecionado(botao.dataset.removerProfissional);
+  const botaoEditar = event.target.closest("[data-editar-profissional]");
+  if (botaoEditar) {
+    abrirEdicaoProfissional(botaoEditar.dataset.editarProfissional);
+    return;
+  }
+
+  const botaoRemover = event.target.closest("[data-remover-profissional]");
+  if (botaoRemover) removerProfissionalSelecionado(botaoRemover.dataset.removerProfissional);
+});
+
+// Edição do profissional: salvar dados, gerenciar eventos e remover.
+elementos.formEditarProfissional?.addEventListener("submit", salvarDadosProfissional);
+elementos.btnAdicionarEventoProfissional?.addEventListener("click", () =>
+  abrirEventoProfissional(),
+);
+elementos.btnRemoverProfissionalEdicao?.addEventListener("click", removerProfissionalEmEdicao);
+elementos.formEventoProfissional?.addEventListener("submit", enviarEventoProfissional);
+
+// Delegação dos botões da tabela de eventos do profissional (editar/remover).
+elementos.tabelaEventosProfissional?.addEventListener("click", async (event) => {
+  const botaoEditar = event.target.closest("[data-editar-evento-profissional]");
+  if (botaoEditar) {
+    const sessoes = await carregarEventosProfissional();
+    const sessao = (sessoes ?? []).find(
+      (item) => String(item.id) === String(botaoEditar.dataset.editarEventoProfissional),
+    );
+    abrirEventoProfissional(sessao ?? null);
+    return;
+  }
+
+  const botaoRemover = event.target.closest("[data-remover-evento-profissional]");
+  if (botaoRemover) {
+    removerEventoProfissional(botaoRemover.dataset.removerEventoProfissional);
+  }
+});
+
+// Ao fechar a modal de edição, limpa o estado do profissional/evento.
+elementos.dialogEditarProfissional?.addEventListener("close", () => {
+  profissionalEditando = null;
+  eventoEditandoId = null;
+});
+
+elementos.dialogEventoProfissional?.addEventListener("close", () => {
+  eventoEditandoId = null;
+  elementos.formEventoProfissional?.reset();
 });
 
 // Delegação dos botões da tabela de administradores (editar/remover).

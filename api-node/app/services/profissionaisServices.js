@@ -4,7 +4,8 @@
  * Cada handler é um controller Express que lê/escreve no arquivo de dados
  * via lib/dados.js. Regras principais:
  * - Nome é único (cadastro e atualização rejeitam duplicados).
- * - Profissional com sessões cadastradas não pode ser excluído.
+ * - Excluir um profissional remove em cascata todas as sessões vinculadas
+ *   a ele e, consequentemente, os participantes dessas sessões.
  */
 import { lerDados, salvarDados, proximoId } from '../lib/dados.js';
 
@@ -75,11 +76,34 @@ export function filtrarProfissionais(req, res) {
     }
 }
 
+function normalizarHorario(valor) {
+    const texto = String(valor ?? '').trim();
+    if (!texto) return '';
+    const match = texto.match(/^([01]\d|2[0-3]):([0-5]\d)$/);
+    return match ? `${match[1]}:${match[2]}` : null;
+}
+
+function validarHorarioTrabalho(inicio, fim) {
+    if (!inicio && !fim) return { inicio: '', fim: '' };
+    if (!inicio || !fim) {
+        return { erro: 'Informe o horário inicial e final de atendimento do profissional.' };
+    }
+    const inicioNormalizado = normalizarHorario(inicio);
+    const fimNormalizado = normalizarHorario(fim);
+    if (!inicioNormalizado || !fimNormalizado) {
+        return { erro: 'Horário de atendimento inválido. Use o formato HH:MM.' };
+    }
+    if (inicioNormalizado >= fimNormalizado) {
+        return { erro: 'O horário inicial deve ser menor que o horário final de atendimento.' };
+    }
+    return { inicio: inicioNormalizado, fim: fimNormalizado };
+}
+
 /* ------------------------------ Cadastro -------------------------------- */
 
 /**
  * POST /profissionais
- * Body: { nome, profissao }. Rejeita campos vazios (400) e nome duplicado
+ * Body: { nome, profissao, horario_inicio?, horario_fim? }. Rejeita campos vazios (400) e nome duplicado
  * (409). Devolve 201 com o registro criado.
  */
 export async function cadastrarProfissionais(req, res) {
@@ -87,9 +111,13 @@ export async function cadastrarProfissionais(req, res) {
         const dados = await lerDados();
         const nome = String(req.body?.nome ?? '').trim();
         const profissao = String(req.body?.profissao ?? '').trim();
+        const horario = validarHorarioTrabalho(req.body?.horario_inicio, req.body?.horario_fim);
 
         if (!nome || !profissao) {
             return res.status(400).send('Os campos nome e profissao são obrigatórios.');
+        }
+        if (horario.erro) {
+            return res.status(400).send(horario.erro);
         }
 
         const profissionalExiste = dados.profissionais.some(
@@ -105,6 +133,8 @@ export async function cadastrarProfissionais(req, res) {
             id: proximoId(dados.profissionais),
             nome,
             profissao,
+            horario_inicio: horario.inicio,
+            horario_fim: horario.fim,
         };
 
         dados.profissionais.push(novoProfissional);
@@ -124,7 +154,7 @@ export async function cadastrarProfissionais(req, res) {
 
 /**
  * PUT /profissionais/atualizar/:id
- * Body: { nome?, profissao? }. Campos ausentes mantêm os valores atuais;
+ * Body: { nome?, profissao?, horario_inicio?, horario_fim? }. Campos ausentes mantêm os valores atuais;
  * rejeita 404 (id inexistente), 400 (campos vazios) e 409 (nome em uso).
  */
 export async function atualizarProfissionais(req, res) {
@@ -146,9 +176,17 @@ export async function atualizarProfissionais(req, res) {
             req.body?.profissao !== undefined
                 ? String(req.body.profissao).trim()
                 : atual.profissao;
+        const horarioInformado =
+            req.body?.horario_inicio !== undefined || req.body?.horario_fim !== undefined;
+        const horario = horarioInformado
+            ? validarHorarioTrabalho(req.body?.horario_inicio, req.body?.horario_fim)
+            : { inicio: atual.horario_inicio ?? '', fim: atual.horario_fim ?? '' };
 
         if (!nomeFinal || !profissaoFinal) {
             return res.status(400).send('Os campos nome e profissao são obrigatórios.');
+        }
+        if (horario.erro) {
+            return res.status(400).send(horario.erro);
         }
 
         const nomeEmUso = dados.profissionais.some(
@@ -166,6 +204,8 @@ export async function atualizarProfissionais(req, res) {
             ...atual,
             nome: nomeFinal,
             profissao: profissaoFinal,
+            horario_inicio: horario.inicio,
+            horario_fim: horario.fim,
         };
 
         await salvarDados(dados);
@@ -184,8 +224,8 @@ export async function atualizarProfissionais(req, res) {
 
 /**
  * DELETE /profissionais/deletar/:id
- * Rejeita com 409 se o profissional ainda tiver sessões vinculadas
- * (mantém o histórico de eventos consistente).
+ * Remove o profissional e, em cascata, todas as sessões vinculadas a ele
+ * e as inscrições de participantes dessas sessões (evita dados órfãos).
  */
 export async function deleteProfissionais(req, res) {
     try {
@@ -199,20 +239,29 @@ export async function deleteProfissionais(req, res) {
             return res.status(404).send('Profissional não encontrado');
         }
 
-        const possuiSessao = dados.sessoes.some(
+        // Sessões do profissional e seus ids (para remover os participantes).
+        const sessoesVinculadas = dados.sessoes.filter(
             (sessao) => Number(sessao.profissional_id) === id,
         );
+        const idsSessoesVinculadas = new Set(
+            sessoesVinculadas.map((sessao) => Number(sessao.id)),
+        );
 
-        if (possuiSessao) {
-            return res
-                .status(409)
-                .send('Não é possível remover um profissional que possui sessões cadastradas.');
-        }
+        dados.sessoes = dados.sessoes.filter(
+            (sessao) => Number(sessao.profissional_id) !== id,
+        );
+
+        dados.participantes_sessoes = dados.participantes_sessoes.filter(
+            (participante) => !idsSessoesVinculadas.has(Number(participante.sessao_id)),
+        );
 
         dados.profissionais.splice(index, 1);
         await salvarDados(dados);
 
-        return res.status(200).json({ message: 'Profissional excluído com sucesso!' });
+        return res.status(200).json({
+            message: 'Profissional excluído com sucesso!',
+            sessoes_removidas: sessoesVinculadas.length,
+        });
     } catch (error) {
         console.error('Erro ao excluir profissional:', error.message);
         return res.status(500).send('Erro ao excluir o profissional');

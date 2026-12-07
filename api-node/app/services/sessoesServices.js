@@ -11,6 +11,23 @@
  */
 import { lerDados, salvarDados, proximoId } from '../lib/dados.js';
 
+function horarioParaMinutos(valor) {
+    const [hora, minuto] = String(valor ?? '').split(':').map(Number);
+    if (!Number.isInteger(hora) || !Number.isInteger(minuto)) return NaN;
+    return hora * 60 + minuto;
+}
+
+function profissionalDisponivel(profissional, horario) {
+    const inicio = String(profissional?.horario_inicio ?? '').trim();
+    const fim = String(profissional?.horario_fim ?? '').trim();
+    if (!inicio || !fim) return true; // sem horário definido = sem restrição
+    const hora = horarioParaMinutos(horario);
+    const ini = horarioParaMinutos(inicio);
+    const fimMin = horarioParaMinutos(fim);
+    if ([hora, ini, fimMin].some(Number.isNaN)) return true;
+    return hora >= ini && hora <= fimMin;
+}
+
 /* ------------------------------- Leitura -------------------------------- */
 
 /**
@@ -155,6 +172,17 @@ export async function cadastrarSessao(req, res) {
                 .send('Já existe uma sessão cadastrada no horário solicitado.');
         }
 
+        const profissional = (dados.profissionais ?? []).find(
+            (item) => Number(item.id) === profissionalId,
+        );
+        if (profissional && !profissionalDisponivel(profissional, horario)) {
+            return res
+                .status(400)
+                .send(
+                    `O profissional não atende neste horário. Horário de atendimento: ${profissional.horario_inicio} às ${profissional.horario_fim}.`,
+                );
+        }
+
         const novaSessao = {
             id: proximoId(dados.sessoes),
             nome: nomeFinal,
@@ -236,6 +264,17 @@ export async function atualizarSessao(req, res) {
             return res
                 .status(409)
                 .send('Já existe uma sessão cadastrada no dia e horário solicitados.');
+        }
+
+        const profissional = (dados.profissionais ?? []).find(
+            (item) => Number(item.id) === profissionalFinal,
+        );
+        if (profissional && !profissionalDisponivel(profissional, horarioFinal)) {
+            return res
+                .status(400)
+                .send(
+                    `O profissional não atende neste horário. Horário de atendimento: ${profissional.horario_inicio} às ${profissional.horario_fim}.`,
+                );
         }
 
         dados.sessoes[index] = {

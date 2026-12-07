@@ -620,6 +620,120 @@ body {
   background: var(--bg-hero-nav);
 }
 
+/* Modal de edição do profissional + eventos/horários */
+.editar-profissional-dialog {
+  width: 760px;
+  max-width: calc(100vw - 40px);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  background-color: var(--cards);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+  border-radius: 15px;
+  flex-direction: column;
+  outline: none;
+  border: none;
+  margin: auto;
+  padding: 20px;
+  gap: 25px;
+  position: relative;
+}
+
+.editar-profissional-dialog[open] {
+  display: flex;
+}
+
+.editar-profissional-dialog::backdrop {
+  background-color: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(3px);
+}
+
+.editar-profissional-dialog h3 {
+  font-size: 1.8rem;
+}
+
+.eventos-profissional {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 5px;
+}
+
+.eventos-profissional-topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.eventos-profissional-topo h4 {
+  font-size: 1.05rem;
+}
+
+.lista-eventos-profissional {
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.lista-eventos-profissional table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.lista-eventos-profissional th,
+.lista-eventos-profissional td {
+  padding: 8px 10px;
+  text-align: left;
+  font-size: 0.8rem;
+  border-bottom: 1px solid var(--border-calendary);
+}
+
+.lista-eventos-profissional th {
+  background: var(--card-resumo);
+}
+
+.lista-eventos-profissional tr:last-child td {
+  border-bottom: none;
+}
+
+.lista-eventos-profissional .btn-secundario,
+.lista-eventos-profissional .btn-remover {
+  padding: 7px 10px;
+  font-size: 0.75rem;
+  border-radius: 10px;
+}
+
+.lista-eventos-profissional .btn-secundario {
+  background: var(--text-secundary);
+  color: #333;
+}
+
+.lista-eventos-profissional .btn-remover {
+  background: var(--span-lotado-bg);
+  color: #b42318;
+}
+
+.editar-profissional-acoes {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.editar-profissional-acoes .btn-remover {
+  background: var(--span-lotado-bg);
+  color: #b42318;
+  padding: 10px 16px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+}
+
+.editar-profissional-acoes .btn-remover:hover {
+  background: var(--span-lotado-border);
+}
+
 
 #calendarioEventos {
   --fc-border-color: transparent;
@@ -1384,4 +1498,26 @@ body {
 .evento-dia-acoes {
   display: flex;
   justify-content: flex-end;
+}
+
+.horario-atendimento {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.horario-atendimento input[type="time"] {
+  flex: 1;
+}
+
+.horario-atendimento-sep {
+  color: #5b6b6d;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.hint-horario {
+  margin: -6px 0 8px;
+  font-size: 0.75rem;
+  color: #6b7f82;
 }

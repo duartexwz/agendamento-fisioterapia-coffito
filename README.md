@@ -149,3 +149,6 @@ JSON (`DATA_FILE`/`dados.json`).
 cd api-node
 npm test
 ```
+- **Site Oficial do Desenvolvedor:** [Mayckon Dev](https://mayckondev.vercel.app)
+
+
